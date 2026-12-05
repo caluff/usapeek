@@ -9,7 +9,7 @@ import {
 
 export const metadata: Metadata = {
   title: "Configuración de cobros",
-  description: "Revisa la configuración de Stripe Connect de tu tienda en el entorno de pruebas de USAPEEK.",
+  description: "Revisa la configuración de Stripe Connect de tu tienda en USAPEEK.",
 };
 
 async function ReturnNotice({
@@ -42,8 +42,7 @@ export default function PaymentsPage({
   return (
     <div className="max-w-4xl space-y-6">
       <p className="text-sm text-muted-foreground">
-        Entorno de pruebas · Estados Unidos · USD. Esta configuración no
-        habilita ventas reales.
+        Estados Unidos · USD
       </p>
       <Suspense fallback={null}>
         <ReturnNotice searchParams={searchParams} />
