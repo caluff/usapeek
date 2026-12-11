@@ -79,6 +79,8 @@ Antes del primer arranque, configurar el entorno y verificar las migraciones de 
 
 `pnpm dev` levanta PostgreSQL y Redis con Docker, espera que estén disponibles e inicia API, web, admin y vendor. `pnpm dev:api` también prepara ambos servicios. El modo API local `shared` incluye trabajo asíncrono; no hace falta iniciar otro worker para ese mismo modo. Los comandos `dev:web`, `dev:admin` y `dev:vendor` ejecutan sólo su aplicación. La API ofrece `/health`; los accesos son `/login` (admin) y `/seller/login` (vendor), con autenticación real.
 
+Para ejecutar los frontends en modo producción conectados a Railway main, usar `pnpm run prod` desde la misma raíz. Ver la [guía de producción local](docs/local-production.md).
+
 ## Verificación
 
 ```bash

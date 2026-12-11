@@ -20,7 +20,9 @@ export async function refreshStripeAccountAction(): Promise<StripeRefreshState> 
       status: account.status === "active" ? "success" : "warning",
       message:
         account.status === "active"
-          ? "Stripe confirmó que tu cuenta está habilitada en el entorno de pruebas."
+          ? process.env.USAPEEK_LOCAL_PROD === "true"
+            ? "Stripe confirmó que tu cuenta está habilitada."
+            : "Stripe confirmó que tu cuenta está habilitada en el entorno de pruebas."
           : account.status === "rejected"
             ? "Estado verificado: Stripe rechazó la cuenta. Contacta al administrador."
             : "Estado verificado: la cuenta aún no está habilitada. Revisa los requisitos en Stripe.",

@@ -6,13 +6,15 @@ export function sellerApplicationUrl(
     value?.trim() || (production ? "" : "http://localhost:3000");
   try {
     const url = new URL(configured);
+    const isLocalProduction =
+      process.env.USAPEEK_LOCAL_PROD === "true" && url.hostname === "localhost";
     if (
       !["http:", "https:"].includes(url.protocol) ||
       url.username ||
       url.password ||
       url.search ||
       url.hash ||
-      (production && url.protocol !== "https:")
+      (production && !isLocalProduction && url.protocol !== "https:")
     )
       return null;
     return new URL("/account/sell", url.origin).toString();

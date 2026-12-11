@@ -1,12 +1,10 @@
 import type Medusa from "@medusajs/js-sdk";
-import type {
-  FinanceReportingQuery,
-  AdminFinanceReportingResponse,
-} from "@usapeek/api/finance-contracts";
+import type { AdminFinanceReportingResponse } from "@usapeek/api/finance-contracts";
+import type { FinanceReportQueryInput } from "./parameters";
 
 export function readFinanceReport(
   sdk: Medusa,
-  query: FinanceReportingQuery,
+  query: FinanceReportQueryInput,
   signal?: AbortSignal,
 ) {
   return sdk.client.fetch<AdminFinanceReportingResponse>(

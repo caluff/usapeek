@@ -36,7 +36,7 @@ export default async function DashboardPage({
   const finance = resultOf(
     client.get<VendorFinanceReportingResponse>("/vendor/finance/reporting", {
       period,
-      mode: "test",
+      ...(process.env.USAPEEK_LOCAL_PROD === "true" ? {} : { mode: "test" }),
       currency_code: "usd",
       data_kind: "ordinary",
     }),

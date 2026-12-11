@@ -9,7 +9,10 @@ import {
 
 export const metadata: Metadata = {
   title: "Configuración de cobros",
-  description: "Revisa la configuración de Stripe Connect de tu tienda en el entorno de pruebas de USAPEEK.",
+  description:
+    process.env.USAPEEK_LOCAL_PROD === "true"
+      ? "Revisa la configuración de Stripe Connect de tu tienda en USAPEEK."
+      : "Revisa la configuración de Stripe Connect de tu tienda en el entorno de pruebas de USAPEEK.",
 };
 
 async function ReturnNotice({
@@ -42,8 +45,9 @@ export default function PaymentsPage({
   return (
     <div className="max-w-4xl space-y-6">
       <p className="text-sm text-muted-foreground">
-        Entorno de pruebas · Estados Unidos · USD. Esta configuración no
-        habilita ventas reales.
+        {process.env.USAPEEK_LOCAL_PROD === "true"
+          ? "Estados Unidos · USD"
+          : "Entorno de pruebas · Estados Unidos · USD. Esta configuración no habilita ventas reales."}
       </p>
       <Suspense fallback={null}>
         <ReturnNotice searchParams={searchParams} />
