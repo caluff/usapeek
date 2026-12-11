@@ -38,6 +38,14 @@ function readPackage(pkg) {
     delete pkg.peerDependencies?.ioredis;
   }
 
+  if (pkg.name === "@medusajs/types" && pkg.version === "2.21.2") {
+    // Keep Medusa's container declarations on one copy of the types even
+    // when the Mercur CLI brings Vite 8 alongside Medusa's Vite 7.
+    pkg.optionalDependencies = { ...pkg.optionalDependencies, vite: "7.3.7" };
+    delete pkg.peerDependencies?.vite;
+    delete pkg.peerDependenciesMeta?.vite;
+  }
+
   if (pkg.name === "fdir" && pkg.version === "6.1.1") {
     // This native tooling version requires picomatch 3 even in standalone builds.
     pkg.dependencies = { ...pkg.dependencies, picomatch: "3.0.1" };
