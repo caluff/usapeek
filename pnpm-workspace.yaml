@@ -27,7 +27,7 @@ packageExtensions:
   '@medusajs/cli@2.21.2':
     dependencies:
       tsconfig-paths: 4.2.0
-  next@16.4.0:
+  next@16.5.1:
     peerDependencies:
       '@types/react': '*'
     peerDependenciesMeta:
