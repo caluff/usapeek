@@ -34,7 +34,7 @@ Las seis fases obligatorias están cerradas. La siguiente verificación funciona
 | Tema                 | `packages/theme-sync`                  | Contrato y sincronización de preferencias visuales                    | —                                 |
 | Contratos onboarding | `packages/vendor-onboarding-contracts` | Contratos de transporte compartidos del alta de vendedor              | —                                 |
 
-Las aplicaciones usan Next.js 16.4.0, React 19 y TypeScript 7.0.2. Se comunican con las APIs mediante SDKs; no acceden directamente a PostgreSQL o Redis. El admin Vite integrado está desactivado porque el operador usa su propia aplicación Next.js. PostgreSQL/Supabase persiste datos y Redis participa en caché, eventos, workflows y locks; producción lo provisiona dentro de Railway.
+Las aplicaciones usan Next.js 16.5.1, React 19 y TypeScript 7.0.2. Se comunican con las APIs mediante SDKs; no acceden directamente a PostgreSQL o Redis. El admin Vite integrado está desactivado porque el operador usa su propia aplicación Next.js. PostgreSQL/Supabase persiste datos y Redis participa en caché, eventos, workflows y locks; producción lo provisiona dentro de Railway.
 
 Hay un único workspace pnpm y lockfile raíz. Las versiones, overrides y patches vigentes están en [package.json](package.json), [pnpm-workspace.yaml](pnpm-workspace.yaml) y `pnpm-lock.yaml`; consultar esos contratos antes de actualizar dependencias.
 
@@ -78,6 +78,8 @@ pnpm dev
 Antes del primer arranque, configurar el entorno y verificar las migraciones de la base seleccionada. `pnpm db:migrate` **modifica esa base**: ejecutarlo como paso explícito contra el destino de desarrollo autorizado, siguiendo las skills/instrucciones de migraciones. Arrancar no crea por sí solo regiones, vendedores aprobados, ofertas, stock, opciones de envío o cuentas Stripe aptas para comprar.
 
 `pnpm dev` levanta PostgreSQL y Redis con Docker, espera que estén disponibles e inicia API, web, admin y vendor. `pnpm dev:api` también prepara ambos servicios. El modo API local `shared` incluye trabajo asíncrono; no hace falta iniciar otro worker para ese mismo modo. Los comandos `dev:web`, `dev:admin` y `dev:vendor` ejecutan sólo su aplicación. La API ofrece `/health`; los accesos son `/login` (admin) y `/seller/login` (vendor), con autenticación real.
+
+Para ejecutar los frontends en modo producción conectados a Railway main, usar `pnpm run prod` desde la misma raíz. Ver la [guía de producción local](docs/local-production.md).
 
 ## Verificación
 

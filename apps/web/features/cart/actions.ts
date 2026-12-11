@@ -143,6 +143,8 @@ export async function initializePaymentAction(
   _previous: CartActionState,
   form: FormData,
 ): Promise<CartActionState> {
+  if (process.env.USAPEEK_LOCAL_PROD === "true")
+    return { error: "El pago está deshabilitado en producción local." }
   try {
     const { sdk, cart } = await currentCart()
     if (
@@ -220,6 +222,8 @@ export async function initializePaymentAction(
 }
 
 export async function completeCheckoutAction(): Promise<CartActionState> {
+  if (process.env.USAPEEK_LOCAL_PROD === "true")
+    return { error: "El pago está deshabilitado en producción local." }
   try {
     const cookieStore = await cookies()
     if (

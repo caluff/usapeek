@@ -49,6 +49,7 @@ const nextConfig: NextConfig = {
     ];
   },
   experimental: {
+    agentUpgrade: "security",
     serverActions: {
       allowedOrigins: getServerActionAllowedOrigins(),
       // Group images within the API's 5 MiB payload cap, plus multipart overhead.

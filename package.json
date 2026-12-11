@@ -4,6 +4,7 @@
   "scripts": {
     "branding:generate": "pnpm --filter @usapeek/web exec tsx --tsconfig tsconfig.json scripts/generate-brand-assets.mjs",
     "dev": "pnpm services:up && pnpm --parallel --stream --filter @usapeek/api --filter @usapeek/web --filter @usapeek/admin --filter @usapeek/vendor run dev",
+    "prod": "node scripts/local-production.mjs",
     "dev:api": "pnpm services:up && pnpm --filter @usapeek/api run dev",
     "dev:web": "pnpm --filter @usapeek/web run dev",
     "dev:admin": "pnpm --filter @usapeek/admin run dev",
