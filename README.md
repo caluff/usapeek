@@ -34,7 +34,7 @@ Las seis fases obligatorias están cerradas. La siguiente verificación funciona
 | Tema                 | `packages/theme-sync`                  | Contrato y sincronización de preferencias visuales                    | —                                 |
 | Contratos onboarding | `packages/vendor-onboarding-contracts` | Contratos de transporte compartidos del alta de vendedor              | —                                 |
 
-Las aplicaciones usan Next.js 16.4.0, React 19 y TypeScript 7.0.2. Se comunican con las APIs mediante SDKs; no acceden directamente a PostgreSQL o Redis. El admin Vite integrado está desactivado porque el operador usa su propia aplicación Next.js. PostgreSQL/Supabase persiste datos y Redis participa en caché, eventos, workflows y locks; producción lo provisiona dentro de Railway.
+Las aplicaciones usan Next.js 16.5.1, React 19 y TypeScript 7.0.2. Se comunican con las APIs mediante SDKs; no acceden directamente a PostgreSQL o Redis. El admin Vite integrado está desactivado porque el operador usa su propia aplicación Next.js. PostgreSQL/Supabase persiste datos y Redis participa en caché, eventos, workflows y locks; producción lo provisiona dentro de Railway.
 
 Hay un único workspace pnpm y lockfile raíz. Las versiones, overrides y patches vigentes están en [package.json](package.json), [pnpm-workspace.yaml](pnpm-workspace.yaml) y `pnpm-lock.yaml`; consultar esos contratos antes de actualizar dependencias.
 

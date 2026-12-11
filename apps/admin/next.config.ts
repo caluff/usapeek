@@ -50,6 +50,7 @@ const nextConfig: NextConfig = {
     ];
   },
   experimental: {
+    agentUpgrade: "security",
     serverActions: {
       allowedOrigins: getServerActionAllowedOrigins(),
     },
