@@ -1,7 +1,5 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { FeedbackToast } from "@/components/feedback-toast";
-import { StripeAccountRefresh } from "@/features/stripe-connect/account-refresh";
 import {
   StripeAccountCard,
   StripeAccountSkeleton,
@@ -12,25 +10,14 @@ export const metadata: Metadata = {
   description: "Revisa la configuración de Stripe Connect de tu tienda en USAPEEK.",
 };
 
-async function ReturnNotice({
+async function PaymentAccount({
   searchParams,
 }: {
   searchParams: Promise<{ returned?: string; refresh?: string }>;
 }) {
-  const params = await searchParams;
+  const { returned, refresh } = await searchParams;
   return (
-    <>
-      {params.refresh === "1" ? (
-        <FeedbackToast
-          feedback={{
-            status: "warning",
-            message:
-              "El enlace de Stripe venció. Pulsa revisar configuración para abrir uno nuevo.",
-          }}
-        />
-      ) : null}
-      <StripeAccountRefresh returned={params.returned === "1"} />
-    </>
+    <StripeAccountCard returned={returned === "1"} needsNewLink={refresh === "1"} />
   );
 }
 
@@ -44,11 +31,8 @@ export default function PaymentsPage({
       <p className="text-sm text-muted-foreground">
         Estados Unidos · USD
       </p>
-      <Suspense fallback={null}>
-        <ReturnNotice searchParams={searchParams} />
-      </Suspense>
       <Suspense fallback={<StripeAccountSkeleton />}>
-        <StripeAccountCard />
+        <PaymentAccount searchParams={searchParams} />
       </Suspense>
     </div>
   );

@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { DataError } from "@/features/workspace/components";
 import { resultOf, workspace } from "@/features/workspace/data";
+import { StripeAccountRefresh } from "./account-refresh";
 import { StripeOnboardingButton } from "./onboarding-button";
 
 const statuses = {
@@ -56,7 +57,13 @@ export function StripeAccountSkeleton() {
   );
 }
 
-export async function StripeAccountCard() {
+export async function StripeAccountCard({
+  returned,
+  needsNewLink,
+}: {
+  returned: boolean;
+  needsNewLink: boolean;
+}) {
   const { client } = await workspace();
   const result = await resultOf(
     client.get<HttpTypes.VendorPayoutAccountListResponse>(
@@ -87,14 +94,25 @@ export async function StripeAccountCard() {
             "Conecta tu tienda con Stripe para verificar tu identidad y añadir la cuenta bancaria donde recibirás tus cobros."}
         </p>
         {account?.status !== "rejected" ? (
-          <StripeOnboardingButton
-            label={
-              account
-                ? "Revisar configuración en Stripe"
-                : "Configurar Stripe Connect"
-            }
-          />
+          <>
+            {needsNewLink ? (
+              <p className="text-sm leading-6 text-muted-foreground">
+                El enlace de Stripe ya no está disponible. Abre uno nuevo para
+                continuar.
+              </p>
+            ) : null}
+            <StripeOnboardingButton
+              label={
+                needsNewLink
+                  ? "Abrir un nuevo enlace de Stripe"
+                  : account
+                    ? "Revisar configuración en Stripe"
+                    : "Configurar Stripe Connect"
+              }
+            />
+          </>
         ) : null}
+        {account ? <StripeAccountRefresh returned={returned} /> : null}
         <p className="flex items-start gap-2 text-xs leading-5 text-muted-foreground">
           <ShieldCheck className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           Tus documentos y datos bancarios se completan directamente en Stripe.

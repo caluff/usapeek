@@ -3,7 +3,6 @@
 import { startTransition, useActionState, useEffect, useRef } from "react";
 import { LoaderCircle, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { notifyFeedback } from "@/lib/feedback";
 import { refreshStripeAccountAction, type StripeRefreshState } from "./actions";
 
 export function StripeAccountRefresh({
@@ -16,11 +15,7 @@ export function StripeAccountRefresh({
     StripeRefreshState,
     FormData
   >(
-    async () => {
-      const result = await refreshStripeAccountAction();
-      notifyFeedback(result);
-      return result;
-    },
+    refreshStripeAccountAction,
     { status: "idle" },
   );
 
