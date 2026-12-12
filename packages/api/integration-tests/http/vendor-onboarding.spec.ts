@@ -247,6 +247,34 @@ if (!enabled) {
         expect((await request("GET", "/store/vendor-application", buyer.token)).data.application.status).toBe("draft");
       });
 
+      it("keeps test codes disabled in production and on Railway", async () => {
+        const buyer = await customer(false);
+        const endpoint = "/store/vendor-application";
+        const environment = jest.replaceProperty(process, "env", {
+          ...process.env, VENDOR_ONBOARDING_TEST_VERIFICATION: "true",
+          NODE_ENV: "production",
+        });
+        try {
+          const production = await request("GET", endpoint, buyer.token);
+          expect(production.status).toBe(200);
+          expect(production.data.applicant.email_verification_test_mode).toBe(false);
+          expect(production.headers["cache-control"]).toContain("no-store");
+
+          const rejected = await request("POST", `${endpoint}/verification`, buyer.token, {});
+          expect(rejected.status).toBe(503);
+          expect(rejected.data).toMatchObject({ code: "email_service_unconfigured" });
+          expect(rejected.data).not.toHaveProperty("test_code");
+          expect(await auth().listAuthVerifications({ auth_identity_id: buyer.id })).toEqual([]);
+
+          environment.replaceValue({ ...process.env, NODE_ENV: "test", RAILWAY_ENVIRONMENT_ID: "fixture" });
+          const deployedTest = await request("GET", endpoint, buyer.token);
+          expect(deployedTest.status).toBe(200);
+          expect(deployedTest.data.applicant.email_verification_test_mode).toBe(false);
+        } finally {
+          environment.restore();
+        }
+      });
+
       it("transfers an approved customer to the vendor portal only once", async () => {
         const nonSeller = await customer();
         expect((await request("POST", "/auth/vendor-session/issue", nonSeller.token, {})).status).toBe(401);

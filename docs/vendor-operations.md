@@ -91,18 +91,20 @@ El identificador de la tienda es interno: el backend lo genera al guardar la
 solicitud y conserva el de los borradores existentes. No se solicita ni se muestra
 como un campo editable al cliente.
 
-Configura `VENDOR_ONBOARDING_TEST_VERIFICATION=true` en el entorno privado de la
-API (el `.env` raíz para desarrollo local o las variables del servicio desplegado).
+Configura `VENDOR_ONBOARDING_TEST_VERIFICATION=true` en el `.env` raíz de una
+API local con `NODE_ENV=development` o `NODE_ENV=test`.
 La solicitud de vendedor mostrará «Generar código de prueba»: el servidor genera
 un token nativo para el correo de la cuenta autenticada y el formulario lo
 completa automáticamente. La persona debe pulsar «Confirmar código»; generar el
 token por sí solo no verifica la cuenta. No se envía un correo en este modo y se
 mantienen los límites de reenvío y la caducidad del token.
 
-La opción está desactivada por defecto, independientemente de `NODE_ENV`. Para
-volver a verificar la posesión real del correo, elimina la variable o configura
-`VENDOR_ONBOARDING_TEST_VERIFICATION=false` y reinicia la API. Las cuentas ya
-verificadas conservan su estado. Activa esta opción solo en el entorno de pruebas.
+En producción y en Railway la API usa el flujo de correo al pulsar «Solicitar
+código». El registro devuelve al solicitante a su solicitud. Si el proveedor de
+correo no está disponible en la configuración, el envío queda bloqueado y se
+puede conservar el borrador. Para volver al flujo de correo en local, elimina
+la variable o desactívala y reinicia la API. Las cuentas ya verificadas conservan
+su estado.
 
 ## Pendientes de desarrollo y límites
 
