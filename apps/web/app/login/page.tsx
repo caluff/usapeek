@@ -27,10 +27,12 @@ export default async function LoginPage({
   const params = await searchParams
   const mfa = params.google === "mfa_required" ? await getMfaSecret() : null
   const next = safeRedirectPath(params.next, "/account")
+  const isSellerApplication = next === "/account/sell"
   if (mfa)
     return (
       <AuthShell
         variant="compact"
+        isSellerApplication={isSellerApplication}
         eyebrow="Acceso"
         title="Verifica tu acceso"
         description="Ingresa el código de tu segundo factor para continuar."
@@ -53,17 +55,20 @@ export default async function LoginPage({
   return (
     <AuthShell
       variant="compact"
+      isSellerApplication={isSellerApplication}
       eyebrow="Acceso"
       title={
         isLinkingGoogle
           ? "Vincula Google a tu cuenta"
-          : "Inicia sesión en tu cuenta"
+          : isSellerApplication
+            ? "Accede a tu solicitud de vendedor"
+            : "Inicia sesión en tu cuenta"
       }
       description={
         isLinkingGoogle
           ? "Ya existe una cuenta con ese correo. Confirma tu correo y contraseña actuales una sola vez para vincular Google y conservar tus datos."
-          : next === "/account/sell"
-            ? "Inicia sesión o crea una cuenta para continuar con tu solicitud de vendedor."
+          : isSellerApplication
+            ? "Inicia sesión o regístrate para empezar o retomar tu solicitud."
             : "Ingresa tu correo para acceder a tu cuenta."
       }
     >

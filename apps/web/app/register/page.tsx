@@ -15,13 +15,15 @@ export default async function RegisterPage({
   searchParams: Promise<{ next?: string | string[] }>
 }) {
   const next = customerRegistrationDestination((await searchParams).next)
+  const isSellerApplication = next === "/account/sell"
   return (
     <AuthShell
       eyebrow="Registro"
-      title="Crea tu cuenta"
+      isSellerApplication={isSellerApplication}
+      title={isSellerApplication ? "Empieza tu solicitud de vendedor" : "Crea tu cuenta"}
       description={
-        next === "/account/sell"
-          ? "Crea tu cuenta para continuar con la solicitud de vendedor."
+        isSellerApplication
+          ? "Crea una cuenta para completar y enviar tu solicitud de tienda."
           : "Guarda tus datos de cliente sin perder la posibilidad de navegar y comprar como invitado."
       }
     >

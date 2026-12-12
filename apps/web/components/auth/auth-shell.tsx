@@ -16,12 +16,14 @@ export function AuthShell({
   description,
   children,
   variant = "split",
+  isSellerApplication = false,
 }: {
   eyebrow: string
   title: string
   description: string
   children: ReactNode
   variant?: "split" | "compact"
+  isSellerApplication?: boolean
 }) {
   return (
     <main className="relative grid flex-1 bg-background font-sans lg:grid-cols-[minmax(0,0.9fr)_minmax(480px,1.1fr)]">
@@ -31,9 +33,17 @@ export function AuthShell({
           <LogoWordmark width={220} tone="dark" aria-hidden="true" className="h-auto" />
         </Link>
         <div className="relative my-auto max-w-xl">
-          <p className="mb-5 text-xs font-bold tracking-[0.2em] uppercase text-(--auth-sidebar-foreground)/75">Tu espacio personal</p>
-          <p className="text-5xl leading-[1.08] tracking-tight">Tu selección, guardada con criterio.</p>
-          <p className="mt-5 max-w-lg text-base leading-7 text-(--auth-sidebar-foreground)/65">Accede a tu perfil sin interrumpir la exploración del catálogo. Comprar como invitado sigue estando disponible.</p>
+          <p className="mb-5 text-xs font-bold tracking-[0.2em] uppercase text-(--auth-sidebar-foreground)/75">
+            {isSellerApplication ? "Vender en USAPEEK" : "Tu espacio personal"}
+          </p>
+          <p className="text-5xl leading-[1.08] tracking-tight">
+            {isSellerApplication ? "Prepara los datos de tu tienda" : "Tu selección, guardada con criterio."}
+          </p>
+          <p className="mt-5 max-w-lg text-base leading-7 text-(--auth-sidebar-foreground)/65">
+            {isSellerApplication
+              ? "Verifica tu correo y envía la solicitud para que la revise nuestro equipo."
+              : "Accede a tu perfil sin interrumpir la exploración del catálogo. Comprar como invitado sigue estando disponible."}
+          </p>
         </div>
       </section>
       <section className="flex min-w-0 items-center justify-center px-5 pt-20 pb-10 sm:px-10 lg:py-20">
