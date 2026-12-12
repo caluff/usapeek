@@ -203,6 +203,12 @@ if (!enabled) {
         const locationId = track("stock_location", warehouse.data.stock_location.id);
         return { ...account, sellerId, memberId, locationId, token };
       }
+      beforeAll(async () => {
+        // Persist Mercur's one-time seller role initialization in the runner's database snapshot.
+        const vendor = await nativeVendor();
+        expect((await request("GET", "/vendor/onboarding", vendor.token, undefined, vendor.sellerId)).status).toBe(200);
+      });
+
       beforeEach(async () => {
         tracked.clear();
         const { result: keys } = await createApiKeysWorkflow(getContainer()).run({ input: {
@@ -239,6 +245,25 @@ if (!enabled) {
         expect(response.status).toBe(403);
         expect(response.data.code).toBe("verification_required");
         expect((await request("GET", "/store/vendor-application", buyer.token)).data.application.status).toBe("draft");
+      });
+
+      it("transfers an approved customer to the vendor portal only once", async () => {
+        const nonSeller = await customer();
+        expect((await request("POST", "/auth/vendor-session/issue", nonSeller.token, {})).status).toBe(401);
+
+        const admin = await reviewer(true);
+        const approved = await approvedVendor(admin);
+        const customerToken = await login("customer", approved.email, approved.password);
+        const issued = await request("POST", "/auth/vendor-session/issue", customerToken, {});
+        expect(issued.status).toBe(200);
+        expect(issued.data.code).toMatch(/^[a-f0-9]{64}$/);
+
+        const consume = () => request("POST", "/auth/vendor-session/consume", undefined, { code: issued.data.code });
+        const exchanges = await Promise.all([consume(), consume()]);
+        expect(exchanges.map(exchange => exchange.status).sort()).toEqual([200, 401]);
+        const exchange = exchanges.find(exchange => exchange.status === 200)!;
+        expect(exchange.data.status).toBe("authenticated");
+        expect((await request("GET", "/vendor/onboarding", exchange.data.token, undefined, approved.sellerId)).status).toBe(200);
       });
 
       it("serializes concurrent first saves and rejects reuse of a mutation ID with different data", async () => {
