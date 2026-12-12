@@ -56,7 +56,7 @@ export function AuthShell({
               <LogoWordmark width={140} aria-hidden="true" className="h-auto" />
             </Link>
             <p className="sr-only">{eyebrow}</p>
-            <CardTitle className="pt-2 text-3xl leading-normal font-normal tracking-tight">
+            <CardTitle asChild className="pt-2 text-3xl leading-normal font-normal tracking-tight">
               <h1>{title}</h1>
             </CardTitle>
             <CardDescription className="leading-6">{description}</CardDescription>
