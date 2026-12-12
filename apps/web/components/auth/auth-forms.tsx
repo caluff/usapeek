@@ -152,16 +152,25 @@ export function CustomerLoginForm({
       {isLinkingGoogle ? (
         <Link href="/login" className="flex min-h-11 items-center justify-center font-sans text-sm font-bold underline underline-offset-4">Volver al inicio de sesión</Link>
       ) : (
-        <p className="text-center font-sans text-sm text-muted-foreground">¿No tienes una cuenta? <Link href="/register" className="inline-flex min-h-11 items-center font-medium text-foreground underline underline-offset-4 hover:text-muted-foreground">Regístrate</Link></p>
+        <p className="text-center font-sans text-sm text-muted-foreground">
+          ¿No tienes una cuenta?{" "}
+          <Link
+            href={next === "/account/sell" ? `/register?next=${encodeURIComponent(next)}` : "/register"}
+            className="inline-flex min-h-11 items-center font-medium text-foreground underline underline-offset-4 hover:text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring"
+          >
+            Regístrate
+          </Link>
+        </p>
       )}
     </div>
   )
 }
 
-export function CustomerRegisterForm() {
+export function CustomerRegisterForm({ next }: { next: string }) {
   const [state, action, pending] = useActionState(registerCustomerAction, INITIAL_AUTH_STATE)
   return (
     <form action={action} className="space-y-5" aria-label="Registro de cliente">
+      <input type="hidden" name="next" value={next} />
       <AuthHoneypot id="register-website" />
       <div className="grid gap-5 sm:grid-cols-2">
         <TextField id="register-first-name" name="firstName" label="Nombre" autoComplete="given-name" error={state.fieldErrors?.firstName} />
@@ -171,7 +180,15 @@ export function CustomerRegisterForm() {
       <PasswordField id="register-password" name="password" label="Contraseña" autoComplete="new-password" error={state.fieldErrors?.password} />
       <Status state={state} />
       <SubmitButton pending={pending}>Crear cuenta</SubmitButton>
-      <p className="text-center font-sans text-sm text-muted-foreground">¿Ya tienes cuenta? <Link href="/login" className="inline-flex min-h-11 items-center font-bold text-foreground underline underline-offset-4 hover:text-accent">Inicia sesión</Link></p>
+      <p className="text-center font-sans text-sm text-muted-foreground">
+        ¿Ya tienes cuenta?{" "}
+        <Link
+          href={next === "/account" ? "/login" : `/login?next=${encodeURIComponent(next)}`}
+          className="inline-flex min-h-11 items-center font-bold text-foreground underline underline-offset-4 hover:text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring"
+        >
+          Inicia sesión
+        </Link>
+      </p>
     </form>
   )
 }

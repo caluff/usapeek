@@ -5,6 +5,10 @@ export const WEB_VERIFICATION_COOKIE = "mv2_web_customer_verification"
 export const WEB_VERIFICATION_CODE_COOKIE =
   "mv2_web_customer_verification_code"
 
+export function customerRegistrationDestination(value: unknown): string {
+  return value === "/account/sell" ? value : "/account"
+}
+
 export type AuthFieldErrors = Partial<
   Record<"email" | "password" | "firstName" | "lastName" | "code", string>
 >

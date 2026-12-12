@@ -19,7 +19,7 @@ export function ApplicationStatus({
   const canAccess =
     application?.can_access_vendor || response.applicant.existing_vendor_access
   const description = approved
-    ? "Tu cuenta de comprador sigue disponible. En el panel de vendedores podrás completar el perfil, configurar una ubicación y preparar tus primeros productos."
+    ? "Tu cuenta de comprador sigue disponible. En el panel de vendedores podrás revisar tu almacén, configurar envíos y preparar tus primeros productos."
     : application?.status === "rejected"
       ? "Revisamos tu solicitud y no fue aprobada. Esta decisión cierra la solicitud; no necesitas crear otra cuenta."
       : "Recibimos tu solicitud. El equipo de usapeek revisará los datos y aquí podrás consultar la decisión o las correcciones necesarias."

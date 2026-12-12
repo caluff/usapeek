@@ -62,7 +62,9 @@ export default async function LoginPage({
       description={
         isLinkingGoogle
           ? "Ya existe una cuenta con ese correo. Confirma tu correo y contraseña actuales una sola vez para vincular Google y conservar tus datos."
-          : "Ingresa tu correo para acceder a tu cuenta."
+          : next === "/account/sell"
+            ? "Inicia sesión o crea una cuenta para continuar con tu solicitud de vendedor."
+            : "Ingresa tu correo para acceder a tu cuenta."
       }
     >
       <div className="space-y-5">

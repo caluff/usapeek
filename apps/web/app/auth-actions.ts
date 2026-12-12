@@ -20,6 +20,7 @@ import {
 } from "@/lib/auth-sdk"
 import {
   type AuthActionState,
+  customerRegistrationDestination,
   normalizeEmail,
   safeExternalAuthUrl,
   safeRedirectPath,
@@ -225,6 +226,7 @@ export async function registerCustomerAction(
   const lastName = String(formData.get("lastName") ?? "").trim()
   const email = normalizeEmail(formData.get("email"))
   const password = String(formData.get("password") ?? "")
+  const next = customerRegistrationDestination(formData.get("next"))
   const fieldErrors = validateCredentials(email, password)
 
   if (!firstName || firstName.length > 100) {
@@ -241,7 +243,6 @@ export async function registerCustomerAction(
   if (!sdk) return configurationError()
 
   let registrationToken: string | null = null
-  let existingCustomerToken: string | null = null
 
   try {
     registrationToken = await sdk.auth.register("customer", "emailpass", {
@@ -267,7 +268,7 @@ export async function registerCustomerAction(
         password,
       })
       if (typeof existing !== "string") {
-        return completeCustomerLogin(existing, email, "/account")
+        return completeCustomerLogin(existing, email, next)
       }
 
       const existingSdk = createCustomerSdk(existing)
@@ -281,7 +282,7 @@ export async function registerCustomerAction(
         registrationToken = existing
       }
       if (hasCustomerProfile) {
-        existingCustomerToken = existing
+        return completeCustomerLogin(existing, email, next)
       }
     } catch (error) {
       return rateLimitError(error) ?? {
@@ -289,15 +290,6 @@ export async function registerCustomerAction(
         message: REGISTRATION_ERROR,
       }
     }
-  }
-
-  if (existingCustomerToken) {
-    try {
-      await setCustomerSession(existingCustomerToken)
-    } catch (error) {
-      return customerLoginError(error, "profile")
-    }
-    redirect("/account")
   }
 
   if (!registrationToken) {
@@ -317,7 +309,7 @@ export async function registerCustomerAction(
       email,
       password,
     })
-    return completeCustomerLogin(loginResult, email, "/account")
+    return completeCustomerLogin(loginResult, email, next)
   } catch (error) {
     return rateLimitError(error) ?? {
       status: "error",
