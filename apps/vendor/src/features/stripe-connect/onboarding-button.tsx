@@ -3,7 +3,6 @@
 import { useActionState } from "react";
 import { ExternalLink, LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { notifyFeedback } from "@/lib/feedback";
 import {
   startStripeOnboardingAction,
   type StripeOnboardingState,
@@ -13,18 +12,10 @@ export function StripeOnboardingButton({ label }: { label: string }) {
   const [state, action, isPending] = useActionState<
     StripeOnboardingState,
     FormData
-  >(
-    async () => {
-      const result = await startStripeOnboardingAction();
-      notifyFeedback(result);
-      if (result.status === "success") window.location.assign(result.url);
-      return result;
-    },
-    { status: "idle" },
-  );
+  >(startStripeOnboardingAction, { status: "idle" });
   return (
-    <form action={action} className="space-y-3">
-      <Button type="submit" disabled={isPending || state.status === "success"}>
+    <form action={action} className="space-y-3" aria-busy={isPending}>
+      <Button type="submit" disabled={isPending}>
         {isPending ? (
           <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
         ) : (

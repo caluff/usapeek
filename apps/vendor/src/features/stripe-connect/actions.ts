@@ -2,7 +2,7 @@
 
 import { authorizeVendor, errorMessage } from "../workspace/data";
 import { revalidatePath } from "next/cache";
-import { unstable_rethrow } from "next/navigation";
+import { redirect, unstable_rethrow } from "next/navigation";
 import { FetchError } from "@medusajs/js-sdk";
 import { beginStripeOnboarding, refreshStripeAccount } from "./operations";
 
@@ -38,20 +38,16 @@ export async function refreshStripeAccountAction(): Promise<StripeRefreshState> 
 }
 
 export type StripeOnboardingState =
-  | { status: "idle"; message?: never; url?: never }
-  | { status: "success"; message: string; url: string }
-  | { status: "error"; message: string; url?: never };
+  | { status: "idle" }
+  | { status: "error"; message: string };
 
 export async function startStripeOnboardingAction(): Promise<StripeOnboardingState> {
+  let url: string;
   try {
-    const url = await beginStripeOnboarding(authorizeVendor);
-    return {
-      status: "success",
-      message: "Abriendo la configuración segura de Stripe.",
-      url,
-    };
+    url = await beginStripeOnboarding(authorizeVendor);
   } catch (error) {
     unstable_rethrow(error);
     return { status: "error", message: errorMessage(error) };
   }
+  redirect(url);
 }
