@@ -9,7 +9,13 @@ import type {
 import type { HttpTypes } from "@medusajs/types"
 import { normalizeUsState } from "@usapeek/ui/us-states"
 import { ArrowLeft, ArrowRight, Check, LoaderCircle, Save } from "lucide-react"
-import { useEffect, useRef, useState, useTransition } from "react"
+import {
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  useTransition,
+} from "react"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 import { FeedbackToast } from "@/components/feedback-toast"
@@ -43,6 +49,7 @@ const RESOURCE_ERROR_FEEDBACK = {
   message:
     "No pudimos cargar las categorías y direcciones. Tus datos siguen en el formulario; puedes reintentar.",
 }
+const subscribe = () => () => {}
 
 export function ApplicationWizard({
   response,
@@ -58,6 +65,11 @@ export function ApplicationWizard({
   hasCode: boolean
 }) {
   const router = useRouter()
+  const isHydrated = useSyncExternalStore(
+    subscribe,
+    () => true,
+    () => false,
+  )
   const [formResources, setFormResources] = useState<Awaited<
     typeof resources
   > | null>(null)
@@ -90,6 +102,15 @@ export function ApplicationWizard({
   const [step, setStep] = useState<WizardStep>(
     response.application?.current_step ?? "responsible",
   )
+  const [pending, startTransition] = useTransition()
+  const previousStep = useRef(step)
+  const stepHeading = useRef<HTMLHeadingElement>(null)
+  useEffect(() => {
+    // Tab must reach the new fields, which stay disabled until saving finishes.
+    if (pending || previousStep.current === step) return
+    previousStep.current = step
+    stepHeading.current?.focus()
+  }, [pending, step])
   const [version, setVersion] = useState(response.application?.version ?? 0)
   const [isVerified, setIsVerified] = useState(
     response.applicant.email_verified,
@@ -97,7 +118,6 @@ export function ApplicationWizard({
   const [acceptedTerms, setAcceptedTerms] = useState(false)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [result, setResult] = useState<ApplicationActionResult | null>(null)
-  const [pending, startTransition] = useTransition()
   const [isDirty, setIsDirty] = useState(false)
   const mutation = useRef<{ fingerprint: string; id: string } | null>(null)
   const feedbackRef = useRef<HTMLDivElement>(null)
@@ -262,7 +282,11 @@ export function ApplicationWizard({
               <p className="mb-2 text-xs tracking-widest text-muted-foreground uppercase">
                 Paso {index + 1} de 4
               </p>
-              <h2 className="text-2xl font-medium tracking-tight">
+              <h2
+                ref={stepHeading}
+                tabIndex={-1}
+                className="scroll-mt-28 text-2xl font-medium tracking-tight"
+              >
                 {STEP_LABELS[step]}
               </h2>
             </div>
@@ -271,13 +295,15 @@ export function ApplicationWizard({
               aria-live="polite"
             >
               <Save className="size-3.5" aria-hidden="true" />
-              {pending
-                ? "Guardando…"
-                : isDirty
-                  ? "Cambios sin guardar"
-                  : version
-                    ? "Borrador guardado"
-                    : "Todavía sin guardar"}
+              {!isHydrated
+                ? "Preparando formulario…"
+                : pending
+                  ? "Guardando…"
+                  : isDirty
+                    ? "Cambios sin guardar"
+                    : version
+                      ? "Borrador guardado"
+                      : "Todavía sin guardar"}
             </p>
           </div>
         </CardHeader>
@@ -305,10 +331,10 @@ export function ApplicationWizard({
               if (!event.currentTarget.reportValidity()) return
               save(STEPS[index + 1])
             }}
-            aria-busy={pending}
+            aria-busy={!isHydrated || pending}
           >
             <fieldset
-              disabled={pending || conflicted}
+              disabled={!isHydrated || pending || conflicted}
               className="min-w-0 space-y-6"
             >
               {resourcesUnavailable ? (

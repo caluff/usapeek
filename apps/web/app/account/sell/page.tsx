@@ -66,7 +66,7 @@ async function ApplicationFormSection() {
     <>
       {form ? (
         <ApplicationWizard
-          key={response.application?.id ?? "new"}
+          key={response.applicant.email}
           response={response}
           customer={form.customer}
           resources={form.resources}
