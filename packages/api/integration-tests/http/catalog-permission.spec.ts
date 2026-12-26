@@ -379,13 +379,28 @@ if (!enabled) {
         expect(cart.status).toBe(200);
         const add = (offer_id: string) => store(`/store/carts/${cart.data.cart.id}/line-items`, { offer_id, quantity: 1 });
 
+        const inspect = async (active: boolean, storedMode: "authorized" | "supervised") => {
+          const result = await request("GET", `/admin/catalog-permissions?seller_ids[]=${pilot.sellerId}`, writer);
+          expect(result.status).toBe(200);
+          expect(result.headers["x-catalog-preparation"]).toBe(active ? "active" : "inactive");
+          expect(result.headers["x-catalog-stored-mode"]).toBe(storedMode);
+          expect(result.data.catalog_permissions).toEqual([{
+            seller_id: pilot.sellerId, mode: active ? "supervised" : storedMode,
+          }]);
+        };
         // Even a stale automatic permission must not publish a pilot proposal.
         await permission(writer, pilot, "authorized");
-        const environment = jest.replaceProperty(process, "env", {
+        const protectedEnv = {
           ...process.env, CATALOG_PREPARATION_APPLICATION_IDS: `other, ${claim.application_id}`,
-        });
+        };
+        const unprotectedEnv = { ...process.env, CATALOG_PREPARATION_APPLICATION_IDS: "" };
+        const environment = jest.replaceProperty(process, "env", protectedEnv);
         try {
-          expect(await readPermission(writer, pilot)).toBe("supervised");
+          await inspect(true, "authorized");
+          const batch = await request("GET", `/admin/catalog-permissions?seller_ids[]=${pilot.sellerId}&seller_ids[]=${regular.sellerId}`, writer);
+          expect(batch.status).toBe(200);
+          expect(batch.headers["x-catalog-preparation"]).toBeUndefined();
+          expect(batch.headers["x-catalog-stored-mode"]).toBeUndefined();
           const grant = await request("POST", `/admin/sellers/${pilot.sellerId}/catalog-permission`, writer, { mode: "authorized" });
           expect(grant.data.type).toBe("not_allowed");
           const body = await commercialProductInput(pilot, resources.profileId);
@@ -404,6 +419,12 @@ if (!enabled) {
           expect((await request("POST", `/vendor/offers/${pending.id}`, pilot, {
             prices: [{ amount: 18, currency_code: "usd" }],
           })).status).toBe(200);
+          const edit = await request("POST", `/vendor/products/${proposal.id}`, pilot, { title: "Pending revision" });
+          expect(edit.status).toBe(202);
+          expect(edit.data.product_change.status).toBe("pending");
+          expect(await readProduct(pilot, proposal.id)).toMatchObject({ status: "proposed", title: body.title });
+          expect((await persistedCommercialProduct(proposal.id))[0].prices).toEqual([expect.objectContaining({ amount: 18 })]);
+          expect((await add(pending.id)).status).toBe(400);
 
           await permission(writer, regular, "authorized");
           const published = await createProduct(regular, await commercialProductInput(regular, normal.profileId));
@@ -428,9 +449,40 @@ if (!enabled) {
           expect((await store(`/store/offers/${existing.id}`)).status).toBe(200);
           expect((await add(existing.id)).status).toBe(200);
 
+          // Alternate replica configurations over the same persistent state.
+          environment.replaceValue(unprotectedEnv);
+          await inspect(false, "authorized");
+          const sellerPath = `/admin/sellers/${pilot.sellerId}`;
+          const suspended = await request("POST", `${sellerPath}/suspend`, writer, { reason: "Disposable catalog rollout" });
+          expect(suspended.status).toBe(200);
+          expect(suspended.data.seller.status).toBe("suspended");
+          expect([400, 403]).toContain((await request("POST", "/vendor/products", pilot, productInput())).status);
+          expect([400, 403]).toContain((await request("POST", "/vendor/offers", pilot, offer)).status);
+          expect((await store(`/store/offers/${existing.id}`)).status).toBe(200);
           await permission(writer, pilot, "supervised");
-          environment.restore();
-          expect((await request("POST", "/vendor/offers", pilot, offer)).status).toBe(201);
+          environment.replaceValue(protectedEnv);
+          await inspect(true, "supervised");
+          const resumed = await request("POST", `${sellerPath}/unsuspend`, writer, {});
+          expect(resumed.status).toBe(200);
+          expect(resumed.data.seller.status).toBe("open");
+          expect((await request("POST", "/vendor/offers", pilot, offer)).status).toBe(400);
+          environment.replaceValue(unprotectedEnv);
+          const unprotected = await request("POST", "/vendor/offers", pilot, offer);
+          expect(unprotected.status).toBe(201);
+          const priorId = unprotected.data.offer.id;
+          environment.replaceValue(protectedEnv);
+          await inspect(true, "supervised");
+          // Activation cannot retract offers previously accepted on another replica.
+          expect((await store(`/store/offers?product_id=${published.id}`)).data.offers)
+            .toEqual(expect.arrayContaining([existing.id, priorId].map(id => expect.objectContaining({ id }))));
+          expect((await store(`/store/offers/${priorId}`)).status).toBe(200);
+          expect((await add(priorId)).status).toBe(200);
+          expect((await add(pending.id)).status).toBe(400);
+          environment.replaceValue(unprotectedEnv);
+          await inspect(false, "supervised");
+          expect((await store(`/store/offers/${priorId}`)).status).toBe(200);
+          expect((await store(`/store/offers/${pending.id}`)).status).toBe(404);
+          expect((await add(pending.id)).status).toBe(400);
           expect((await store(`/store/products/${proposal.id}?fields=id`)).status).toBe(404);
           expect((await request("POST", `/admin/products/${proposal.id}/confirm`, writer, {})).status).toBe(200);
           expect((await store(search)).data.products).toEqual([expect.objectContaining({ id: proposal.id })]);
