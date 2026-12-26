@@ -12,7 +12,7 @@ import type { IAuthModuleService } from "@medusajs/framework/types";
 import { ContainerRegistrationKeys, Modules, PolicyOperation } from "@medusajs/framework/utils";
 import { createStep, createWorkflow, StepResponse, WorkflowResponse } from "@medusajs/framework/workflows-sdk";
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils";
-import { createApiKeysWorkflow, createLinksWorkflow, createRbacPoliciesWorkflow, createRbacRolesWorkflow, createSalesChannelsWorkflow, createStockLocationsWorkflow, createUsersWorkflow, linkSalesChannelsToApiKeyWorkflow, updateProductsWorkflow, updateStoresWorkflow } from "@medusajs/core-flows";
+import { createApiKeysWorkflow, createLinksWorkflow, createRbacPoliciesWorkflow, createRbacRolesWorkflow, createRegionsWorkflow, createSalesChannelsWorkflow, createStockLocationsWorkflow, createUsersWorkflow, linkSalesChannelsToApiKeyWorkflow, updateProductsWorkflow, updateStoresWorkflow } from "@medusajs/core-flows";
 import { approveSellerWorkflow, createProductsWorkflow, createSellerAccountWorkflow, createSellerDefaultRolesStep, createSellerShippingProfilesWorkflow } from "@mercurjs/core/workflows";
 import { AttributeType, MercurModules, ProductStatus } from "@mercurjs/types";
 import type SellerModule from "@mercurjs/core/modules/seller";
@@ -349,6 +349,96 @@ if (!enabled) {
         const published = await createProduct(owner, await commercialProductInput(owner, resources.profileId));
         expect(published.status).toBe("published");
         expect(await persistedCommercialProduct(published.id)).toHaveLength(1);
+      });
+
+      it("isolates catalog preparation without suppressing other sellers on a published master", async () => {
+        const writer = await operator();
+        const pilot = await vendor();
+        const regular = await vendor();
+        const resources = await commercialResources(pilot);
+        const normal = await commercialResources(regular);
+        const [claim] = await getContainer().resolve<VendorOnboardingService>(VENDOR_ONBOARDING_MODULE)
+          .listVendorWarehouses({ seller_id: pilot.sellerId });
+        const { result: regions } = await createRegionsWorkflow(getContainer()).run({ input: {
+          regions: [{ name: "US", currency_code: "usd", countries: ["us"], automatic_taxes: false }],
+        } });
+        const { result: keys } = await createApiKeysWorkflow(getContainer()).run({ input: {
+          api_keys: [{ title: "Catalog preparation", type: "publishable", created_by: writer.userId }],
+        } });
+        const { data: stores } = await getContainer().resolve(ContainerRegistrationKeys.QUERY).graph({
+          entity: "store", fields: ["default_sales_channel_id"],
+        });
+        await linkSalesChannelsToApiKeyWorkflow(getContainer()).run({ input: {
+          id: keys[0].id, add: [stores[0].default_sales_channel_id!],
+        } });
+        const store = (url: string, data?: object) => api.request({
+          method: data ? "POST" : "GET", url, data, headers: { "x-publishable-api-key": keys[0].token },
+          validateStatus: () => true,
+        });
+        const cart = await store("/store/carts", { region_id: regions[0].id });
+        expect(cart.status).toBe(200);
+        const add = (offer_id: string) => store(`/store/carts/${cart.data.cart.id}/line-items`, { offer_id, quantity: 1 });
+
+        // Even a stale automatic permission must not publish a pilot proposal.
+        await permission(writer, pilot, "authorized");
+        const environment = jest.replaceProperty(process, "env", {
+          ...process.env, CATALOG_PREPARATION_APPLICATION_IDS: `other, ${claim.application_id}`,
+        });
+        try {
+          expect(await readPermission(writer, pilot)).toBe("supervised");
+          const grant = await request("POST", `/admin/sellers/${pilot.sellerId}/catalog-permission`, writer, { mode: "authorized" });
+          expect(grant.data.type).toBe("not_allowed");
+          const body = await commercialProductInput(pilot, resources.profileId);
+          const proposal = await createProduct(pilot, body);
+          expect(proposal.status).toBe("proposed");
+          const [pending] = await persistedCommercialProduct(proposal.id);
+          expect((await store(`/store/products?id[]=${proposal.id}&fields=id`)).data.products).toEqual([]);
+          const search = `/store/products?q=${encodeURIComponent(body.title)}&fields=id`;
+          expect((await store(search)).data.products).toEqual([]);
+          expect((await store(`/store/products/${proposal.id}?fields=id`)).status).toBe(404);
+          expect((await store(`/store/offers?product_id=${proposal.id}`)).data.offers).toEqual([]);
+          expect((await store(`/store/offers/${pending.id}`)).status).toBe(404);
+          const denied = await add(pending.id);
+          expect(denied.status).toBe(400);
+          expect(denied.data.message).toContain("not published");
+          expect((await request("POST", `/vendor/offers/${pending.id}`, pilot, {
+            prices: [{ amount: 18, currency_code: "usd" }],
+          })).status).toBe(200);
+
+          await permission(writer, regular, "authorized");
+          const published = await createProduct(regular, await commercialProductInput(regular, normal.profileId));
+          expect(published.status).toBe("published");
+          const [existing] = await persistedCommercialProduct(published.id);
+          const offer = {
+            sku: `pilot-${randomUUID()}`, variant_id: published.variants[0].id, shipping_profile_id: resources.profileId,
+            prices: [{ amount: 15, currency_code: "usd" }],
+            inventory_items: [{ stock_levels: [{ location_id: resources.warehouseId, stocked_quantity: 3 }] }],
+          };
+          for (const result of [
+            await request("POST", "/vendor/offers", pilot, offer),
+            await request("POST", "/vendor/offers/batch", pilot, { offers: [offer] }),
+          ]) {
+            expect(result.status).toBe(400);
+            expect(result.data.type).toBe("not_allowed");
+          }
+          expect(await persistedCommercialProduct(published.id)).toHaveLength(1);
+          expect((await store(`/store/products/${published.id}?fields=id`)).status).toBe(200);
+          expect((await store(`/store/offers?product_id=${published.id}`)).data.offers)
+            .toEqual([expect.objectContaining({ id: existing.id })]);
+          expect((await store(`/store/offers/${existing.id}`)).status).toBe(200);
+          expect((await add(existing.id)).status).toBe(200);
+
+          await permission(writer, pilot, "supervised");
+          environment.restore();
+          expect((await request("POST", "/vendor/offers", pilot, offer)).status).toBe(201);
+          expect((await store(`/store/products/${proposal.id}?fields=id`)).status).toBe(404);
+          expect((await request("POST", `/admin/products/${proposal.id}/confirm`, writer, {})).status).toBe(200);
+          expect((await store(search)).data.products).toEqual([expect.objectContaining({ id: proposal.id })]);
+          expect((await store(`/store/offers/${pending.id}`)).status).toBe(200);
+          expect((await add(pending.id)).status).toBe(200);
+        } finally {
+          environment.restore();
+        }
       });
 
       it("distinguishes explicit variant image selections from general images through the native Store API and moderation", async () => {

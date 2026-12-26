@@ -3,6 +3,7 @@ import type { MedusaContainer } from "@medusajs/framework/types";
 import { CATALOG_PERMISSION_MODULE } from "../../modules/catalog-permission";
 import type CatalogPermissionService from "../../modules/catalog-permission/service";
 import type { CatalogPermissionDTO } from "./contracts";
+import { catalogPreparationSellers } from "./preparation";
 
 export async function readCatalogPermissions(
   container: MedusaContainer,
@@ -21,9 +22,15 @@ export async function readCatalogPermissions(
   const modes = new Map(
     records.map((record) => [record.seller_id, record.mode]),
   );
+  const preparing = await catalogPreparationSellers(
+    container,
+    ids.filter((id) => modes.get(id) === "authorized"),
+  );
   return ids.map((seller_id) => ({
     seller_id,
-    mode: modes.get(seller_id) ?? "supervised",
+    mode: preparing.has(seller_id)
+      ? "supervised"
+      : modes.get(seller_id) ?? "supervised",
   }));
 }
 

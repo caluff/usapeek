@@ -9,6 +9,7 @@ import type {
   UpdateOfferDTO,
 } from "@mercurjs/types";
 import { ProductChangeActionType } from "@mercurjs/types";
+import { catalogPreparationSellers } from "../catalog-permission/preparation";
 import { requireSellerWarehouse } from "../vendor-warehouse/access";
 
 const invalid = (message: string): never => {
@@ -62,6 +63,7 @@ async function validateOfferEligibilityBatch(
   container: MedusaContainer,
   sellerId: string,
   offers: Pick<CreateOfferDTO, "variant_id" | "shipping_profile_id">[],
+  creating = false,
 ) {
   if (!offers.length) return;
   const query = container.resolve(ContainerRegistrationKeys.QUERY);
@@ -100,6 +102,15 @@ async function validateOfferEligibilityBatch(
       ),
     ]);
   if (sellers[0]?.status !== "open") forbidden();
+  if (
+    creating &&
+    variants.some(({ product }) => product?.status === "published") &&
+    (await catalogPreparationSellers(container, [sellerId])).has(sellerId)
+  )
+    throw new MedusaError(
+      MedusaError.Types.NOT_ALLOWED,
+      "Durante la preparación del catálogo solo puedes añadir ofertas a propuestas propias.",
+    );
   const byVariant = new Map(
     variants.map((variant) => [variant.id, variant.product]),
   );
@@ -202,7 +213,7 @@ export async function validateOfferCreation(
         invalid("Invalid initial inventory quantity.");
     }
   }
-  await validateOfferEligibilityBatch(container, sellerId, offers);
+  await validateOfferEligibilityBatch(container, sellerId, offers, true);
 }
 
 export async function validateOfferUpdates(

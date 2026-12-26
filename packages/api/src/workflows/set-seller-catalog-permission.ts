@@ -11,6 +11,7 @@ import {
   WorkflowResponse,
 } from "@medusajs/framework/workflows-sdk";
 import type { CatalogPermissionMode } from "../lib/catalog-permission/contracts";
+import { catalogPreparationSellers } from "../lib/catalog-permission/preparation";
 import { catalogPermissionLock } from "../lib/catalog-permission/read";
 import { requireReviewer } from "../lib/vendor-onboarding/access";
 import { CATALOG_PERMISSION_MODULE } from "../modules/catalog-permission";
@@ -35,6 +36,14 @@ const setSellerCatalogPermissionStep = createStep(
       throw new MedusaError(
         MedusaError.Types.NOT_FOUND,
         "La tienda no existe.",
+      );
+    if (
+      input.mode === "authorized" &&
+      (await catalogPreparationSellers(container, [input.seller_id])).has(input.seller_id)
+    )
+      throw new MedusaError(
+        MedusaError.Types.NOT_ALLOWED,
+        "La tienda está preparando su catálogo y requiere revisión manual.",
       );
     const service = container.resolve<CatalogPermissionService>(
       CATALOG_PERMISSION_MODULE,
