@@ -10,6 +10,7 @@ import { UsAddressFields } from "@usapeek/ui/us-address-fields"
 import { normalizeUsState } from "@usapeek/ui/us-states"
 import type { ChangeEvent, ComponentProps } from "react"
 import { useState } from "react"
+import { flushSync } from "react-dom"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
   Field,
@@ -133,7 +134,10 @@ export function ApplicationFields({
           <UsPhoneInput
             id="responsible.phone"
             value={draft.responsible.phone}
-            onChange={(value) => responsible("phone", value)}
+            onChange={(value) => {
+              // Commit after the formatter effect, before the next keystroke.
+              queueMicrotask(() => flushSync(() => responsible("phone", value)))
+            }}
             error={errors["responsible.phone"]}
           />
           <FieldDescription>
