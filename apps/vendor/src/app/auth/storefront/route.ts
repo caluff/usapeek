@@ -7,16 +7,34 @@ import { finishVendorToken } from "@/lib/auth-login";
 import { STOREFRONT_SESSION_COOKIE, storefrontSessionCode, trustedStorefrontOrigin } from "@/lib/storefront-session";
 import { sellerApplicationUrl } from "@/lib/storefront-url";
 
+// Chrome checks the entire redirect chain against Store's vendor-only form-action.
+// Finish the form navigation here so returning to Store is a separate user action.
+function handoffFailure() {
+  const application = sellerApplicationUrl();
+  const href = application ? `${application}?vendor=unavailable` : "/seller/login";
+  return new Response(`<!doctype html><html lang="es"><head>
+    <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>No pudimos abrir tu tienda</title></head><body>
+    <p>No pudimos abrir tu tienda.</p>
+    <a href="${href}">${application ? "Volver a mi cuenta para reintentar" : "Iniciar sesión"}</a>
+    </body></html>`, {
+    headers: {
+      "Content-Type": "text/html; charset=utf-8",
+      "Cache-Control": "no-store",
+      "Referrer-Policy": "no-referrer",
+      "Content-Security-Policy": "default-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'",
+    },
+  });
+}
+
 export async function POST(request: NextRequest) {
   if (!trustedStorefrontOrigin(request.headers.get("origin"), process.env.NEXT_PUBLIC_STOREFRONT_URL)) return new Response("Forbidden", { status: 403, headers: { "Cache-Control": "no-store" } });
-  const application = sellerApplicationUrl()!;
-  const failure = `${application}?vendor=unavailable`;
-  if (!request.headers.get("content-type")?.startsWith("application/x-www-form-urlencoded")) return NextResponse.redirect(failure, 303);
+  if (!request.headers.get("content-type")?.startsWith("application/x-www-form-urlencoded")) return handoffFailure();
   const code = storefrontSessionCode(await request.text());
-  if (!code) return NextResponse.redirect(failure, 303);
-  // A 303 returns to this origin with GET before writing the normal seller session.
+  if (!code) return handoffFailure();
+  // A relative Location preserves the public origin even behind a reverse proxy.
   // The short-lived HttpOnly cookie keeps the code out of URLs and browser history.
-  const response = NextResponse.redirect(new URL("/auth/storefront", request.url), 303);
+  const response = new NextResponse(null, { status: 303, headers: { Location: "/auth/storefront" } });
   response.cookies.set(STOREFRONT_SESSION_COOKIE, code, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/auth/storefront", maxAge: 60 });
   response.headers.set("Cache-Control", "no-store");
   response.headers.set("Referrer-Policy", "no-referrer");
@@ -27,14 +45,12 @@ export async function GET() {
   const store = await cookies();
   const code = store.get(STOREFRONT_SESSION_COOKIE)?.value;
   store.set(STOREFRONT_SESSION_COOKIE, "", { path: "/auth/storefront", maxAge: 0 });
-  const application = sellerApplicationUrl();
-  const failure = application ? `${application}?vendor=unavailable` : "/seller/login";
   const sdk = createVendorSdk();
-  if (!code || !/^[a-f0-9]{64}$/.test(code) || !sdk) redirect(failure);
+  if (!code || !/^[a-f0-9]{64}$/.test(code) || !sdk) return handoffFailure();
   let result: VendorSessionConsumeResponse;
   try {
     result = await sdk.client.fetch<VendorSessionConsumeResponse>("/auth/vendor-session/consume", { method: "POST", body: { code }, cache: "no-store" });
-  } catch { redirect(failure); }
+  } catch { return handoffFailure(); }
   if (result.status === "verification_required") {
     await setVendorVerification({ token: result.token, email: result.email });
     try {
@@ -43,5 +59,5 @@ export async function GET() {
     redirect("/seller/verify-email?next=%2Fseller");
   }
   await finishVendorToken(result.token, "/seller");
-  redirect(failure);
+  return handoffFailure();
 }
