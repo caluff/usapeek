@@ -19,7 +19,7 @@ export async function GET() {
     "Content-Type": "text/html; charset=utf-8",
     "Cache-Control": "no-store",
     "Referrer-Policy": "strict-origin",
-    "Content-Security-Policy": `default-src 'none'; script-src 'nonce-${nonce}'; form-action ${new URL(callback).origin}; base-uri 'none'; frame-ancestors 'none'`,
+    "Content-Security-Policy": `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; form-action ${new URL(callback).origin}; base-uri 'none'; frame-ancestors 'none'`,
     "X-Content-Type-Options": "nosniff",
   } })
 }

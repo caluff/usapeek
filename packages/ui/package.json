@@ -19,6 +19,7 @@
     "./dropdown-menu": "./src/dropdown-menu.tsx",
     "./field": "./src/field.tsx",
     "./format-phone-number": "./src/format-phone-number.ts",
+    "./handoff-document": "./src/handoff-document.ts",
     "./input": "./src/input.tsx",
     "./label": "./src/label.tsx",
     "./logo": "./src/logo.tsx",

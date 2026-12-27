@@ -1,4 +1,8 @@
+import { randomBytes } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import type { VendorSessionConsumeResponse } from "@usapeek/api/auth-contracts";
+import { handoffDocument } from "@usapeek/ui/handoff-document";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { NextResponse, type NextRequest } from "next/server";
@@ -7,22 +11,30 @@ import { finishVendorToken } from "@/lib/auth-login";
 import { STOREFRONT_SESSION_COOKIE, storefrontSessionCode, trustedStorefrontOrigin } from "@/lib/storefront-session";
 import { sellerApplicationUrl } from "@/lib/storefront-url";
 
+const logo = readFileSync(join(process.cwd(), "public/branding/logo-full.svg"), "utf8");
+
 // Chrome checks the entire redirect chain against Store's vendor-only form-action.
 // Finish the form navigation here so returning to Store is a separate user action.
 function handoffFailure() {
   const application = sellerApplicationUrl();
-  const href = application ? `${application}?vendor=unavailable` : "/seller/login";
-  return new Response(`<!doctype html><html lang="es"><head>
-    <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-    <title>No pudimos abrir tu tienda</title></head><body>
-    <p>No pudimos abrir tu tienda.</p>
-    <a href="${href}">${application ? "Volver a mi cuenta para reintentar" : "Iniciar sesión"}</a>
-    </body></html>`, {
+  const nonce = randomBytes(16).toString("hex");
+  const html = handoffDocument({
+    nonce,
+    logo,
+    title: "No pudimos abrir tu panel",
+    content: application
+      ? `<p>No pudimos confirmar tu acceso de vendedor. Vuelve a intentarlo desde tu cuenta.</p>
+         <div><a class="primary" href="${new URL("/auth/vendor", application)}">Reintentar</a></div>
+         <a href="${application}?vendor=unavailable">Volver a Mi tienda</a>`
+      : `<p>Inicia sesión en el panel para continuar.</p>
+         <a class="primary" href="/seller/login">Iniciar sesión</a>`,
+  });
+  return new Response(html, {
     headers: {
       "Content-Type": "text/html; charset=utf-8",
       "Cache-Control": "no-store",
       "Referrer-Policy": "no-referrer",
-      "Content-Security-Policy": "default-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'",
+      "Content-Security-Policy": `default-src 'none'; style-src 'nonce-${nonce}'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'`,
     },
   });
 }
