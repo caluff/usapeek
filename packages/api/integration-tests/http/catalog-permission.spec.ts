@@ -476,11 +476,13 @@ if (!enabled) {
           expect((await store(`/store/offers?product_id=${published.id}`)).data.offers)
             .toEqual(expect.arrayContaining([existing.id, priorId].map(id => expect.objectContaining({ id }))));
           expect((await store(`/store/offers/${priorId}`)).status).toBe(200);
-          expect((await add(priorId)).status).toBe(200);
+          expect((await add(priorId)).status).toBe(400);
+          expect((await add(existing.id)).status).toBe(200);
           expect((await add(pending.id)).status).toBe(400);
           environment.replaceValue(unprotectedEnv);
           await inspect(false, "supervised");
           expect((await store(`/store/offers/${priorId}`)).status).toBe(200);
+          expect((await add(priorId)).status).toBe(200);
           expect((await store(`/store/offers/${pending.id}`)).status).toBe(404);
           expect((await add(pending.id)).status).toBe(400);
           expect((await store(`/store/products/${proposal.id}?fields=id`)).status).toBe(404);

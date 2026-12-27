@@ -4,6 +4,7 @@ import {
   MedusaError,
   ProductStatus,
 } from "@medusajs/framework/utils";
+import { catalogPreparationSellers } from "../catalog-permission/preparation";
 
 export const PAUSED_PRODUCTS_KEY = "marketplace_v2_paused_products";
 export function pausedProducts(
@@ -36,6 +37,10 @@ export async function assertOffersNotPaused(
     );
   if (offers.length !== new Set(ids).size)
     throw new MedusaError(MedusaError.Types.NOT_FOUND, "Offer not found.");
+  const preparing = await catalogPreparationSellers(
+    container,
+    [...new Set(offers.flatMap(({ seller }) => seller ? [seller.id] : []))],
+  );
   for (const offer of offers) {
     if (offer.product?.status !== ProductStatus.PUBLISHED)
       throw new MedusaError(
@@ -44,6 +49,7 @@ export async function assertOffersNotPaused(
       );
     if (
       !offer.seller ||
+      preparing.has(offer.seller.id) ||
       pausedProducts(offer.seller.metadata).includes(offer.product_id)
     )
       throw new MedusaError(

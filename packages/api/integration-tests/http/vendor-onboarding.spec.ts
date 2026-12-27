@@ -310,7 +310,20 @@ if (!enabled) {
         const other = await customer();
         const application = await submitted(buyer);
         const reader = await reviewer(false);
-        expect((await request("GET", `/admin/vendor-applications/${application.id}`, reader.token)).status).toBe(200);
+        const inspect = () => request("GET", `/admin/vendor-applications/${application.id}`, reader.token);
+        const initial = await inspect();
+        expect(initial.status).toBe(200);
+        expect(initial.headers["x-catalog-preparation-configured"]).toBe("no");
+        const environment = jest.replaceProperty(process, "env", {
+          ...process.env, CATALOG_PREPARATION_APPLICATION_IDS: `other, ${application.id}`,
+        });
+        try {
+          const configured = await inspect();
+          expect(configured.headers["x-catalog-preparation-configured"]).toBe("yes");
+          expect(configured.data.application.status).toBe("submitted");
+        } finally {
+          environment.restore();
+        }
         const denied = await request("POST", `/admin/vendor-applications/${application.id}/review`, reader.token, { mutation_id: randomUUID(), expected_version: application.version, decision: "approve" });
         expect(denied.status).toBe(403);
         const notifications = await request("GET", "/store/vendor-application/notifications", buyer.token);

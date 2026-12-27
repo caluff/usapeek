@@ -12,7 +12,9 @@ import { Client } from "@medusajs/framework/pg";
 import type { HttpTypes, ILockingModule, IPaymentModuleService } from "@medusajs/framework/types";
 import { ContainerRegistrationKeys, Modules, PaymentSessionStatus } from "@medusajs/framework/utils";
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils";
-import { suspendSellerWorkflow, unsuspendSellerWorkflow } from "@mercurjs/core/workflows";
+import { updateRegionsWorkflow } from "@medusajs/core-flows";
+import { completeCartWithSplitOrdersWorkflow, suspendSellerWorkflow, unsuspendSellerWorkflow } from "@mercurjs/core/workflows";
+import { onboardingService } from "../../src/lib/vendor-onboarding/access";
 import { COMMERCE_AUTOMATION_MODULE } from "../../src/modules/commerce-automation";
 import type CommerceAutomationService from "../../src/modules/commerce-automation/service";
 import { prepareNativeCheckoutFixture, type NativeCheckoutFixture } from "../helpers/native-checkout-fixture";
@@ -58,6 +60,9 @@ if (process.env.CHECKOUT_LIFECYCLE_TESTS !== "disposable-local") {
         });
         for (const vendor of manifest.vendors) await linkSimulatedCheckoutAccount(getContainer()).run({ input: { seller_id: vendor.seller_id } });
         localPaymentProvider(getContainer());
+        await updateRegionsWorkflow(getContainer()).run({ input: {
+          selector: { id: manifest.region_id }, update: { payment_providers: ["pp_system_default"] },
+        } });
         simulateCheckoutConfiguration(true);
       }
       afterEach(() => {
@@ -65,7 +70,7 @@ if (process.env.CHECKOUT_LIFECYCLE_TESTS !== "disposable-local") {
         simulateCheckoutConfiguration(false);
       });
 
-      async function readyCart(customerIndex: number) {
+      async function readyCart(customerIndex: number, vendorIndex = 0) {
         const customer = manifest.customers[customerIndex];
         const token = await login("customer", customer.credentials);
         const address = { first_name: "QA", last_name: "Lifecycle", address_1: "1 Test Street", city: "Seattle", province: "wa", postal_code: "98101", country_code: "us" };
@@ -76,9 +81,9 @@ if (process.env.CHECKOUT_LIFECYCLE_TESTS !== "disposable-local") {
         expect(created.status).toBe(200);
         const cartId = created.data.cart.id;
         expect(created.data.cart.customer_id).toBe(customer.customer_id);
-        const added = await request("POST", `/store/carts/${cartId}/line-items`, token, { offer_id: manifest.products[0].offer_id, quantity: 1 });
+        const added = await request("POST", `/store/carts/${cartId}/line-items`, token, { offer_id: manifest.products[vendorIndex].offer_id, quantity: 1 });
         expect(added.status).toBe(200);
-        const shipping = await request("POST", `/store/carts/${cartId}/shipping-methods`, token, { option_id: manifest.vendors[0].shipping_option_id });
+        const shipping = await request("POST", `/store/carts/${cartId}/shipping-methods`, token, { option_id: manifest.vendors[vendorIndex].shipping_option_id });
         expect(shipping.status).toBe(200);
         const collection = await request<HttpTypes.StorePaymentCollectionResponse>("POST", "/store/payment-collections", token, { cart_id: cartId });
         expect(collection.status).toBe(200);
@@ -182,6 +187,52 @@ if (process.env.CHECKOUT_LIFECYCLE_TESTS !== "disposable-local") {
         const retry = await complete(carts[winner]);
         expect(retry.data.order_group?.id).toBe(results[winner].data.order_group?.id);
         expect(authorize).toHaveBeenCalledTimes(1);
+      });
+
+      it("blocks preparation sellers even with active Connect and a ready payment session", async () => {
+        await fixture(4);
+        const pending = await readyCart(0);
+        const [warehouse] = await onboardingService(getContainer()).listVendorWarehouses({
+          seller_id: manifest.vendors[0].seller_id,
+        });
+        const environment = jest.replaceProperty(process, "env", {
+          ...process.env, CATALOG_PREPARATION_APPLICATION_IDS: warehouse.application_id,
+        });
+        const authorize = jest.spyOn(localPaymentProvider(getContainer()), "authorizePayment");
+        const url = `/store/carts/${pending.cartId}`;
+        const offer = { offer_id: manifest.products[0].offer_id, quantity: 1 };
+        const cart = await request<HttpTypes.StoreCartResponse>("GET", url, pending.token);
+        const item = cart.data.cart.items![0]!;
+        const denied = [
+          await request("POST", `${url}/line-items`, pending.token, offer),
+          await request("POST", `${url}/line-items/${item.id}`, pending.token, { quantity: 2 }),
+          await request("POST", "/store/payment-collections", pending.token, { cart_id: pending.cartId }),
+          await request("POST", `/store/payment-collections/${pending.collectionId}/payment-sessions`, pending.token, { provider_id: "pp_system_default" }),
+          await complete(pending),
+        ];
+        for (const response of denied) {
+          expect(response.status).toBe(400);
+          expect(response.data).toMatchObject({ type: "not_allowed", message: expect.stringContaining("pausado") });
+        }
+        // A provider-triggered completion also enters the native validate hook.
+        const attempt = await completeCartWithSplitOrdersWorkflow(getContainer()).run({
+          input: { cart_id: pending.cartId }, throwOnError: false,
+        });
+        expect(attempt.errors[0]?.error).toMatchObject({
+          type: "not_allowed", message: expect.stringContaining("pausado"),
+        });
+        expect(authorize).not.toHaveBeenCalled();
+        const state = await persisted([pending.cartId]);
+        expect(state.carts[0].completed_at).toBeNull();
+        expect(state.groups).toHaveLength(0);
+        expect(state.originals).toHaveLength(0);
+        expect(state.reservations).toHaveLength(0);
+        expect(await noCapturedMoney([pending.collectionId])).toHaveLength(0);
+        const normal = await readyCart(1, 1);
+        expect((await complete(normal)).data.type).toBe("order_group");
+        expect(authorize).toHaveBeenCalledTimes(1);
+        environment.restore();
+        expect((await complete(pending)).data.type).toBe("order_group");
       });
 
       it("preserves an active order while suspension blocks vendor access and new checkout until reinstatement", async () => {

@@ -41,11 +41,54 @@ pendiente. La confirmación explícita de una ficha por el operador sí la
 publica con sus ofertas iniciales. Durante la preparación dejar pendientes
 las confirmaciones, incluidas las de variantes con oferta inicial.
 
-**Límite importante.** Activar esta opción no retira publicaciones ni congela
-precios o existencias de ofertas previas. Una oferta aceptada por una réplica
-sin protección puede seguir visible y entrar al carrito en las demás.
-Una autorización persistente también permite a esa réplica publicar altas
-automáticamente. No usar una escritura real como prueba de la protección.
+La API protegida impide añadir o aumentar unidades, crear una colección o
+sesión de pago y completar carritos que contengan una oferta de la tienda,
+incluso con Connect activo. También se comprueba dentro del flujo de
+finalización de Mercur. El comprador puede quitar la línea afectada. Los
+carritos de otras tiendas siguen operativos. No se cancelan compras previas.
+
+**Límite importante.** Esta opción no retira publicaciones ni congela precios
+o existencias de ofertas previas. Una oferta aceptada por una réplica antigua
+puede seguir visible en todas. Una réplica sin protección también puede
+aceptar el carrito y el pago o publicar altas con una autorización persistente.
+No usar una escritura real como prueba de la protección.
+
+### Alcance y condiciones para invitar
+
+Sobre `8fc6073` solo cambian la API y el worker que comparte su código. No
+se añade ninguna migración, dependencia ni cambio de Store, Vendor, Admin,
+Stripe o políticas globales. El despliegue existente de la API ejecuta
+`pnpm db:migrate`. Comprobar que no arrastre migraciones ajenas al piloto.
+Desplegar ambos servicios con la misma revisión. Para probar únicamente
+tiendas nuevas, dejar fuera el ID de la tienda del
+propietario. No hace falta suspenderla ni cambiar su permiso. Su catálogo
+conserva el comportamiento habitual, sin la protección del piloto.
+
+Antes de invitar, acordar participantes, responsable de revisión, duración,
+material publicable y quién autoriza el fin de la prueba. Verificar el
+acceso a cada réplica, el circuito de correo y almacenamiento del entorno
+y que el operador pueda revisar solicitudes, permisos y ofertas. La
+invitación requiere autorización independiente. No activar el registro
+nativo de vendedores ni compartir credenciales. Cada participante usa su
+propia cuenta, verifica el correo y envía la solicitud desde Mi tienda.
+Se requieren teléfono válido y dirección comercial de Estados Unidos,
+datos del responsable, nombre de tienda disponible, descripción de al menos
+20 caracteres, tipo y descripción de actividad, razón social si es empresa,
+categoría o sugerencia, moneda admitida y aceptación de términos. Para el
+piloto usar USD e imágenes aptas para acceso público por URL.
+El envío de la solicitud permite identificar el ID antes de aprobar.
+No prometer ventas durante la carga. Dejar las propuestas sin confirmar.
+
+**Decisiones pendientes antes de operar**
+
+- Autorizar la versión y la ventana de despliegue de API y worker, con
+  responsable de comprobar cada proceso y de interrumpir la prueba si falla.
+- Elegir los vendedores nuevos y autorizar las invitaciones. Mantener al
+  propietario fuera del piloto salvo decisión expresa de incorporarlo con
+  el procedimiento para tiendas ya aprobadas.
+- Designar quién aprueba las altas y quién revisa el catálogo. Acordar la
+  fecha de cierre y el destino de las propuestas. Publicar fichas y habilitar
+  ventas requieren decisiones separadas.
 
 ### Tienda ya aprobada
 
@@ -81,13 +124,22 @@ automáticamente. No usar una escritura real como prueba de la protección.
 
 ### Tienda nueva
 
-Dejar la solicitud pendiente mientras se configura su ID exacto en todas
-las réplicas de API y worker. Comprobar versión y configuración de cada
-proceso, retirar las versiones anteriores y esperar a que terminen las
-peticiones en curso antes de aprobar la solicitud. El alta crea la tienda,
-la membresía y el almacén. La lectura por tienda solo es posible una vez
-creado ese vínculo. Verificarla antes de iniciar la carga. Si no se puede
-garantizar la configuración previa, dejar la solicitud pendiente.
+1. Mantener la solicitud en `submitted` mientras se agrega su ID exacto a la
+   lista en API y worker. Preservar los IDs de los pilotos activos durante
+   toda la transición. No aprobar mientras queden réplicas antiguas, trabajos
+   en curso de esa versión o configuraciones discrepantes.
+2. **Antes de aprobar**, consultar en cada API con un operador autorizado
+   `GET /admin/vendor-applications/<vapp_id>`. Exigir HTTP 200, el ID y
+   estado esperados y `X-Catalog-Preparation-Configured: yes`. La cabecera
+   verifica la configuración para esa solicitud concreta. Si falta, vale
+   `no` o no se puede identificar cada proceso, dejarla pendiente. Verificar
+   también los workers como se indica abajo.
+3. Aprobar únicamente la solicitud de tienda. El alta crea la tienda, la
+   membresía y el almacén. Comprobar inmediatamente la protección efectiva
+   por tienda y verificar que no existan ofertas previas. Si alguna réplica
+   falla, interrumpir la carga y aislar únicamente la tienda afectada con
+   autorización. No confiar en que el vendedor todavía no haya entrado al
+   panel. La aprobación ya le permite acceder.
 
 ### Comprobación por réplica
 
@@ -111,16 +163,20 @@ garantizar la configuración previa, dejar la solicitud pendiente.
 
 ### Reversión
 
-Antes de quitar el ID o volver al código anterior, interrumpir las escrituras
-de esa tienda como en el paso 3 y guardar `supervised`. Verificarlo en cada
-réplica, retirar solo ese ID en API y worker y esperar a que termine la
+Si la solicitud sigue pendiente, dejarla sin aprobar y retirar solo su ID.
+Para una tienda abierta, antes de quitar el ID o volver al código anterior,
+interrumpir las escrituras como en el paso 3 de tienda ya aprobada y guardar
+`supervised`. Al volver a una versión sin protección, aplicar la precaución
+a **todas** las tiendas del piloto. Verificar el permiso en cada réplica,
+retirar solo los IDs afectados en API y worker y esperar a que termine la
 transición. En la versión con diagnóstico comprobar `inactive` y `supervised`.
 En versiones anteriores comprobar la versión directamente y el modo con la
 misma lectura admin. La ausencia de cabeceras por sí sola no prueba la versión.
 
-Las propuestas siguen pendientes. Las ofertas sobre fichas publicadas vuelven
-a admitirse desde la primera réplica sin protección. Si debe mantenerse el
-aislamiento, no reabrir la tienda hasta restaurar y verificar la protección.
+Las propuestas siguen pendientes. Las ofertas sobre fichas publicadas y los
+pagos de carritos previos pueden volver a admitirse desde la primera réplica
+sin protección. Si debe mantenerse el aislamiento, no reabrir la tienda
+hasta restaurar y verificar la protección.
 Si se termina el piloto, revisar el inventario y obtener autorización para
 reanudar el funcionamiento normal. No conceder publicación automática al revertir.
 
@@ -197,19 +253,27 @@ Los resultados ejecutados y sus límites se registran en
 
 ### Ensayo local de transición
 
-Se usaron dos procesos HTTP locales con la misma base desechable, uno en
-`c9cac1b` y otro con la protección y el diagnóstico. La solicitud sintética
-se aprobó antes de activar el ID. Se usaron almacenamiento simulado y
-notificaciones locales, sin pagos ni proveedores externos.
+Se probaron dos procesos HTTP locales con la misma base desechable. Uno
+ejecutaba la API anterior (`c9cac1b`, idéntica a la de `8fc6073`) y otro la
+versión protegida. Se usaron almacenamiento simulado y notificaciones
+locales. Los dos ensayos complementarios usaron un navegador desechable
+y el proveedor de pagos local, respectivamente.
 
 | Situación | Resultado observado |
 | --- | --- |
-| Tienda aprobada sin ofertas | La carga guardó dos variantes con fotos, precios y stock. Tras volver a iniciar sesión se recuperaron las fotos. Persistieron los cambios de precio y stock. |
+| Solicitud nueva durante el despliegue | La versión anterior omitió la cabecera de configuración y la nueva indicó `yes`. Antes de aprobar, ambas rechazaron el acceso al panel (401). |
+| Tienda aprobada sin ofertas | Durante la suspensión, ambas réplicas rechazaron crear productos (403). Tras reabrir y activar la protección, se guardaron dos variantes con fotos, precios y stock. Persistieron los cambios de precio y stock. |
 | Edición de título | La primera solicitud quedó pendiente (202). La segunda se rechazó (400) mientras la primera seguía activa. |
 | Propuesta pendiente | Ambas versiones devolvieron listas vacías, detalle de ficha y oferta 404 y carrito 400. Seguía oculta tras retirar el ID. |
 | Permiso persistente autorizado | La réplica protegida exigió revisión. La anterior publicó una ficha que la protegida devolvió con 200. |
 | Permiso persistente supervisado | La réplica protegida rechazó la oferta sobre la ficha publicada (400). La anterior la creó (201). |
-| Oferta ya creada | Ambas réplicas la listaron y aceptaron detalle y carrito (200). Quitar y volver a incluir el ID no la ocultó. |
+| Oferta ya creada | Ambas la listaron y devolvieron el detalle (200). El carrito falló en la protegida (400) y funcionó en la anterior (200). Retirar el ID permitió añadirla (200) y reactivarlo volvió a bloquearla (400). |
+| Store → Vendor en `8fc6073` | Con sesión de cliente verificada, una tienda protegida después del alta y otra antes del alta entraron al panel, guardaron y reabrieron una ficha con imagen, precio y stock, y enviaron una edición. Cada ficha siguió propuesta y su cambio quedó pendiente. La tienda de control permaneció abierta y fuera del piloto. |
+| Connect activo simulado | Con una sesión de pago creada antes de activar la protección, fallaron añadir, aumentar cantidad, crear colección o sesión de pago, completar por HTTP y completar por flujo interno. No hubo autorización, pedido ni reserva. Otra tienda completó su compra. Tras quitar el ID se pudo completar el carrito previo. |
 
-La aceptación del carrito no demuestra que un pago sea posible. No se
-comprobó la configuración de ninguna tienda real.
+Para repetir los controles HTTP, ejecutar por separado las suites
+`vendor-onboarding.spec.ts`, `catalog-permission.spec.ts` y
+`checkout-lifecycle-regression.spec.ts` con el entorno aislado de sus
+cabeceras. Los ensayos de navegador y de dos procesos fueron locales y
+complementarios. No se comprobó la configuración de tiendas reales ni se
+ejecutaron pagos externos.
